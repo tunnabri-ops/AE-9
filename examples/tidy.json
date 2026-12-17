@@ -1,0 +1,17 @@
+{
+  "AGENTS.md": "# Agent instructions \u2014 tidy-app\n\n## Stack\nNode.js 18+, zero dependencies, CommonJS.\n\n## Commands\n- test: `npm test`\n- start: `npm start`\n\nRun the test command before and after every change.\n\n## Structure\n- `src/` holds the library code.\n- `test/` holds node:test suites, one per module.\n- Generated output never gets committed.\n\n## Boundaries\n- Never commit secrets or .env files.\n- Do not change the public API without asking first.\n- Do not claim a feature works unless its tests pass.\n",
+  "README.md": "# tidy-app\n\nA small, complete example project that an AI coding agent can work in\nsafely: instructions, tests, CI and a changelog are all present.\n\n## Install\n\nRequires Node.js 18 or newer. There is nothing to install.\n\n```bash\ngit clone https://example.com/tidy-app.git\ncd tidy-app\n```\n\n## Usage\n\n```bash\nnpm test\nnpm start\n```\n\nThe start command prints a greeting. The library entry point is\n`src/index.js`; `greet(name)` returns the greeting string and is covered\nby the test suite in `test/`.\n\n## API\n\n`greet(name)` \u2014 returns `Hello, <name>!`, defaulting to `Hello, world!`\nwhen no name is given. That is the whole API, on purpose: the example\nexists to show project shape, not library depth.\n",
+  "package.json": "{\n  \"name\": \"tidy-app\",\n  \"version\": \"1.0.0\",\n  \"description\": \"A tidy example project.\",\n  \"license\": \"MIT\",\n  \"scripts\": {\n    \"test\": \"node --test\",\n    \"start\": \"node src/index.js\"\n  }\n}",
+  "src/index.js": "'use strict';\nfunction greet(name) { return `Hello, ${name || 'world'}!`; }\nif (require.main === module) console.log(greet(process.argv[2]));\nmodule.exports = { greet };\n",
+  "test/index.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { greet } = require('../src/index');\ntest('greet', () => assert.equal(greet('Ada'), 'Hello, Ada!'));\n",
+  ".github/workflows/test.yml": "name: test\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm test\n",
+  ".github/pull_request_template.md": "## What changed\n\n## How it was tested\n",
+  ".github/ISSUE_TEMPLATE/bug.md": "---\nname: Bug report\n---\nWhat happened, and what did you expect?\n",
+  ".gitignore": ".env\n.env.*\n!.env.example\nnode_modules/\ndist/\n*.log\n",
+  ".env.example": "EXAMPLE_ONLY=1\n",
+  "LICENSE": "MIT License\n\nCopyright (c) 2026 tidy-app contributors\n",
+  "CONTRIBUTING.md": "# Contributing\n\nRun `npm test` before and after your change.\n",
+  "CHANGELOG.md": "# Changelog\n\n## 1.0.0\n- First release.\n",
+  "docs/overview.md": "# Overview\n\nHow tidy-app is put together.\n",
+  "skills/release-check/SKILL.md": "---\nname: release-check\ndescription: Verify a tidy-app release before publishing.\n---\n\n# Release check\n\n1. Run `npm test`.\n2. Update CHANGELOG.md.\n"
+}
