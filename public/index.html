@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AE-9 — agent-readiness studio</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2563eb; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 24px 16px 64px; line-height: 1.5; }
+  h1 { margin-bottom: 4px; } .sub { opacity: .75; margin-top: 0; }
+  section { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 16px 0; }
+  textarea, input, select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+  textarea { min-height: 150px; font-family: ui-monospace, monospace; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  button { padding: 9px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: transparent; color: inherit; border: 1px solid var(--line); }
+  .score { font-size: 44px; font-weight: 700; }
+  .bar { height: 10px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  td, th { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
+  .pass { color: #15803d; } .warn { color: #b45309; } .fail { color: #dc2626; }
+  pre { white-space: pre-wrap; border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 13px; }
+  .error { color: #dc2626; }
+</style>
+</head>
+<body>
+<h1>AE-9</h1>
+<p class="sub">Is your project ready for an AI coding agent? Audit it, draft the missing files, and plan the work — offline, nothing leaves this machine.</p>
+
+<section>
+  <h2>1. Audit a project</h2>
+  <p>Paste a JSON map of <code>path → file content</code>, or load an example. For a real directory use the CLI: <code>node src/cli.js audit ./my-project</code></p>
+  <div class="row">
+    <button class="secondary" id="load-messy" type="button">Load messy example</button>
+    <button class="secondary" id="load-tidy" type="button">Load tidy example</button>
+  </div>
+  <textarea id="files" spellcheck="false" placeholder='{"README.md": "# my project\n...", "package.json": "{...}"}'></textarea>
+  <div class="row"><button id="audit" type="button">Audit</button></div>
+  <div id="audit-result"></div>
+</section>
+
+<section>
+  <h2>2. Plan a task</h2>
+  <input id="task" placeholder="e.g. fix the login crash when the password is empty">
+  <div class="row">
+    <select id="size" style="width:auto">
+      <option value="">Size: auto</option>
+      <option value="small">Small</option>
+      <option value="medium">Medium</option>
+      <option value="large">Large</option>
+    </select>
+    <button id="plan" type="button">Make plan</button>
+  </div>
+  <div id="plan-result"></div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let demo = null;
+
+async function loadDemo(name) {
+  if (!demo) demo = await (await fetch('/api/demo')).json();
+  $('files').value = JSON.stringify(demo[name], null, 2);
+}
+$('load-messy').onclick = () => loadDemo('messy');
+$('load-tidy').onclick = () => loadDemo('tidy');
+
+$('audit').onclick = async () => {
+  const out = $('audit-result');
+  let files;
+  try { files = JSON.parse($('files').value); }
+  catch { out.innerHTML = '<p class="error">That is not valid JSON. Load an example to see the shape.</p>'; return; }
+  const res = await fetch('/api/audit', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ files }),
+  });
+  const data = await res.json();
+  if (!res.ok) { out.innerHTML = `<p class="error">${esc(data.error)}</p>`; return; }
+  const r = data.report;
+  const rows = r.checks.map((c) => `<tr>
+      <td><strong>${esc(c.title)}</strong>${c.findings.map((f) => `<br><small>${esc(f)}</small>`).join('')}</td>
+      <td>${c.earned}/${c.max}</td>
+      <td class="${c.status}">${c.status}</td></tr>`).join('');
+  const fixes = Object.entries(data.fixes)
+    .map(([name, content]) => `<h3>${esc(name)}</h3><pre>${esc(content)}</pre>`).join('');
+  out.innerHTML = `
+    <p class="score">${r.score}/100 <small>(${esc(r.grade)})</small></p>
+    <div class="bar"><div style="width:${r.score}%"></div></div>
+    <p>${r.files} files${r.stack.length ? ` · stack: ${esc(r.stack.join(', '))}` : ''} · ~${r.context.totalTokens} tokens of context</p>
+    <table><tr><th>Check</th><th>Score</th><th>Status</th></tr>${rows}</table>
+    ${fixes ? `<h3>Drafted fixes (not written anywhere)</h3>${fixes}` : '<p>No standard files missing.</p>'}`;
+};
+
+$('plan').onclick = async () => {
+  const out = $('plan-result');
+  const res = await fetch('/api/plan', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ task: $('task').value, size: $('size').value || undefined }),
+  });
+  const data = await res.json();
+  out.innerHTML = res.ok ? `<pre>${esc(data.markdown)}</pre>` : `<p class="error">${esc(data.error)}</p>`;
+};
+</script>
+</body>
+</html>
